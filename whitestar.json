@@ -1,0 +1,15 @@
+{
+  "name": "WhiteStar Arcade Repo",
+  "description": "Retro gaming via EmulatorJS for MCU2",
+  "apps": [
+    {
+      "id": "arcade",
+      "name": "Retro Arcade",
+      "subtitle": "NES, SNES, GBA, Mega Drive",
+      "version": "1.0",
+      "icon": "gamepad-2",
+      "color": "#22c55e",
+      "url": "arcade.html"
+    }
+  ]
+}
