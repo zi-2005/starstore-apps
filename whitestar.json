@@ -2,14 +2,14 @@
   "name": "WhiteStar Arcade Repo",
   "description": "Retro gaming via EmulatorJS for MCU2",
   "apps": [
-    {
-      "id": "arcade",
-      "name": "Retro Arcade",
-      "subtitle": "NES, SNES, GBA, Mega Drive",
+{
+      "id": "dos-library",
+      "name": "DOS Library",
+      "subtitle": "7,000+ Internet Archive games",
       "version": "1.0",
       "icon": "gamepad-2",
-      "color": "#22c55e",
-      "url": "arcade.html"
+      "color": "#f59e0b",
+      "url": "dos-library.html"
     }
   ]
 }
