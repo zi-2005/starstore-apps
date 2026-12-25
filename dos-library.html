@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>DOS Library — WhiteStar</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;background:#06070a;color:#f2f5f9;font-family:system-ui,-apple-system,sans-serif;overflow:hidden;}
+  .top{height:58px;padding:0 12px;display:flex;align-items:center;gap:10px;background:#0d1118;border-bottom:1px solid rgba(255,255,255,.1);}
+  .btn{padding:9px 13px;border-radius:11px;border:0;background:#2f81f7;color:#fff;font:700 13px inherit;cursor:pointer;text-decoration:none;white-space:nowrap;}
+  .btn.sec{background:#1b2230;border:1px solid rgba(255,255,255,.12);}
+  .search{flex:1;display:flex;gap:6px;min-width:0;}
+  .search input{flex:1;min-width:0;padding:9px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:#06070a;color:#fff;font:600 14px inherit;outline:none;}
+  .wrap{height:calc(100% - 58px);overflow-y:auto;padding:14px;max-width:1020px;margin:0 auto;}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px;scrollbar-width:none;}
+  .chip{padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:#121722;color:#b7c0cd;font:700 12px inherit;cursor:pointer;white-space:nowrap;}
+  .chip.active{background:#f59e0b;border-color:#f59e0b;color:#110a00;}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:12px;}
+  .card{background:#111620;border:1px solid rgba(255,255,255,.08);border-radius:15px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;}
+  .card img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#0a0e14;display:block;}
+  .meta{padding:10px;}
+  .title{font-size:13px;font-weight:700;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+  .sub{font-size:11px;color:#8b94a3;margin-top:4px;}
+  #playView{display:none;width:100%;height:calc(100% - 58px);background:#000;}
+  #playFrame{width:100%;height:100%;border:0;}
+  .hidden{display:none!important;}
+</style>
+</head>
+<body>
+  <header class="top">
+    <a class="btn sec" href="/">← Home</a>
+    <button class="btn sec hidden" id="backBtn">← Library</button>
+    <form class="search" id="searchForm">
+      <input id="qInput" placeholder="Search 7,000+ DOS games (e.g. Doom, Oregon, SimCity)…" enterkeyhint="search" />
+      <button class="btn" type="submit">Search</button>
+    </form>
+    <strong id="nowTitle" class="hidden" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px"></strong>
+    <button class="btn sec" id="fsBtn">Fullscreen</button>
+  </header>
+
+  <main class="wrap" id="browseView">
+    <div class="chips" id="chips">
+      <button class="chip active" data-q="">Top Popular</button>
+      <button class="chip" data-q="subject:Racing">Racing</button>
+      <button class="chip" data-q="subject:Action">Action</button>
+      <button class="chip" data-q="subject:Strategy">Strategy</button>
+      <button class="chip" data-q="subject:Adventure">Adventure</button>
+      <button class="chip" data-q="subject:Simulation">Simulation</button>
+      <button class="chip" data-q="subject:Sports">Sports</button>
+      <button class="chip" data-q="doom">Doom</button>
+      <button class="chip" data-q="prince of persia">Prince of Persia</button>
+    </div>
+    <div id="status" style="font-size:12px;color:#8b94a3;margin-bottom:10px">Loading Internet Archive DOS library…</div>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <div id="playView">
+    <iframe id="playFrame" allowfullscreen allow="autoplay; gamepad; fullscreen"></iframe>
+  </div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  async function loadGames(query){
+    $('status').textContent = 'Searching Internet Archive…';
+    $('grid').innerHTML = '';
+    try {
+      const qBase = 'collection:softwarelibrary_msdos_games AND mediatype:software';
+      const fullQ = query ? `${qBase} AND (${query})` : qBase;
+      const url = 'https://archive.org/advancedsearch.php?' + new URLSearchParams({
+        q: fullQ,
+        'fl[]': 'identifier,title,year,downloads',
+        'sort[]': 'downloads desc',
+        rows: '36',
+        page: '1',
+        output: 'json'
+      });
+      const r = await fetch(url);
+      const d = await r.json();
+      const docs = d?.response?.docs || [];
+      $('status').textContent = `Showing ${docs.length} of ${(d?.response?.numFound || 0).toLocaleString()} MS-DOS titles`;
+
+      $('grid').innerHTML = docs.map(g => `
+        <div class="card" data-id="${esc(g.identifier)}" data-title="${esc(g.title)}">
+          <img loading="lazy" src="https://archive.org/services/img/${encodeURIComponent(g.identifier)}" alt="" />
+          <div class="meta">
+            <div class="title">${esc(g.title || g.identifier)}</div>
+            <div class="sub">${esc(g.year || 'DOS')} · ${(g.downloads || 0).toLocaleString()} plays</div>
+          </div>
+        </div>
+      `).join('');
+
+      $('grid').querySelectorAll('.card').forEach(c => {
+        c.onclick = () => launchGame(c.dataset.id, c.dataset.title);
+      });
+    } catch (e) {
+      $('status').textContent = 'Could not load Archive.org: ' + e.message;
+    }
+  }
+
+  function launchGame(id, title){
+    $('browseView').style.display = 'none';
+    $('searchForm').classList.add('hidden');
+    $('backBtn').classList.remove('hidden');
+    $('nowTitle').classList.remove('hidden');
+    $('nowTitle').textContent = title;
+    $('playView').style.display = 'block';
+    $('playFrame').src = 'https://archive.org/embed/' + encodeURIComponent(id);
+  }
+
+  $('backBtn').onclick = () => {
+    $('playFrame').src = 'about:blank';
+    $('playView').style.display = 'none';
+    $('backBtn').classList.add('hidden');
+    $('nowTitle').classList.add('hidden');
+    $('searchForm').classList.remove('hidden');
+    $('browseView').style.display = 'block';
+  };
+
+  $('searchForm').onsubmit = e => {
+    e.preventDefault();
+    loadGames($('qInput').value.trim());
+  };
+
+  $('chips').addEventListener('click', e => {
+    const c = e.target.closest('.chip');
+    if(!c) return;
+    document.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
+    c.classList.add('active');
+    $('qInput').value = '';
+    loadGames(c.dataset.q);
+  });
+
+  $('fsBtn').onclick = () => {
+    if(document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen?.();
+  };
+
+  loadGames('');
+})();
+</script>
+</body>
+</html>
